@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.9.0
+
+- Liquid glass: frames, bars, menus and buttons are clear glass with a light rim; in Chrome and Edge what is behind bends around their edges (kit 1.14).
+
 ## v1.8.0
 
 - For the Assistant: the API can make a new calendar or task list (as the Calendar does, in one of its colours; a name you already have gives that one), and the events list can start on another day than today.
