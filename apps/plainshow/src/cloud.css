@@ -1,13 +1,11 @@
 /* PlainShow Cloud on top of the kit (ui/css/plainshow.css): only what Cloud adds. */
 
-.cloud-content { padding-bottom: 96px; }
+@media (min-width: 992px) { .cloud-content { padding-bottom: 96px; } }
 .cloud-loading { display: grid; place-items: center; min-height: 200px; }
 .cloud-toast--ok { color: var(--ps-green); }
 .cloud-toast--error { color: var(--ps-red); }
 .cloud-danger, .cloud-danger .bx { color: var(--ps-red) !important; }
-.ps-shell.is-menu-open::after { content: none; }
-.cloud-scrim { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, .55); }
-@media (min-width: 992px) { .cloud-scrim, .cloud-topbar-mark { display: none; } }
+@media (min-width: 992px) { .cloud-topbar-mark { display: none; } }
 .cloud-quota { display: grid; gap: 6px; padding: 4px 10px 10px; }
 .cloud-subhead { margin: 6px 0 0; color: var(--ps-text-muted); font: 600 var(--ps-text-xs) var(--ps-font-ui); letter-spacing: .06em; text-transform: uppercase; }
 .cloud-inline { display: flex; gap: 8px; align-items: center; }

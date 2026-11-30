@@ -56,14 +56,14 @@ function useSidebarExtra(): ReactNode {
 export default function Shell({ children }: { children: ReactNode }) {
     const path = usePath();
     const extra = useSidebarExtra();
-    const [menuOpen, setMenuOpen] = useState(false);
     const [switcherOpen, setSwitcherOpen] = useState(false);
     const [accountOpen, setAccountOpen] = useState(false);
     const [theme, toggleTheme] = useTheme();
     const switcherRef = useOutside(switcherOpen, () => setSwitcherOpen(false));
     const accountRef = useOutside(accountOpen, () => setAccountOpen(false));
 
-    useEffect(() => { setMenuOpen(false); }, [path]);
+    // The drawer on phones is the kit's (js/shell.js); a new page closes it.
+    useEffect(() => { (window as { PlainShowShell?: { closeMenu?: () => void } }).PlainShowShell?.closeMenu?.(); }, [path]);
 
     const hasFiles = can('cloud.files.view');
     const hasPhotos = can('cloud.photos.view');
@@ -76,7 +76,7 @@ export default function Shell({ children }: { children: ReactNode }) {
     const used = boot.quota.total ? Math.round((boot.quota.used / boot.quota.total) * 100) : 0;
 
     return (
-        <div className={`ps-shell${menuOpen ? ' is-menu-open' : ''}`}>
+        <div className="ps-shell">
             <aside className="ps-sidebar" aria-label={t('Cloud')}>
                 <div className="ps-sidebar__brand">
                     <a href={boot.platform?.core} className="ps-brand">
@@ -132,7 +132,7 @@ export default function Shell({ children }: { children: ReactNode }) {
 
             <div className="ps-main">
                 <header className="ps-topbar">
-                    <button type="button" className="ps-btn ps-btn--ghost ps-btn--icon ps-menu-toggle" aria-label={t('Open menu')} onClick={() => setMenuOpen(true)}><i className="bx bx-menu" /></button>
+                    <button type="button" className="ps-btn ps-btn--ghost ps-btn--icon ps-menu-toggle" data-ps-menu-toggle aria-expanded="false" aria-label={t('Open menu')}><i className="bx bx-menu" /></button>
                     <a href={boot.platform?.core} className="ps-brand cloud-topbar-mark" aria-label={t('PlainShow')}><img className="ps-brand__mark" src={`${boot.assets}/ui/brand/plainshow-icon.webp?v=${boot.version}`} alt="" /></a>
                     <span className="ps-topbar__spacer" />
                     <div className="ps-switcher" ref={switcherRef}>
@@ -155,7 +155,6 @@ export default function Shell({ children }: { children: ReactNode }) {
                 {hasCalendar && <Link to="/calendar" className={`ps-tabbar__item${path.startsWith('/calendar') ? ' is-active' : ''}`}><i className="bx bx-calendar" />{t('Calendar')}</Link>}
                 <Link to="/settings" className={`ps-tabbar__item${path.startsWith('/settings') ? ' is-active' : ''}`}><i className="bx bx-cog" />{t('Settings')}</Link>
             </nav>
-            {menuOpen && <div className="cloud-scrim" onClick={() => setMenuOpen(false)} />}
             <Toasts />
         </div>
     );
