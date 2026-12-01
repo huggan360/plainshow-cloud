@@ -6,6 +6,8 @@ export type Album = { id: number; name: string; owner: string; ownerName: string
 export type AlbumPhoto = Omit<Photo, 'path'> & { owner: string; mine: boolean };
 
 export const timeline = (before: string | null) => api<{ items: Photo[]; next: string | null }>(`/api/web/photos?limit=240${before ? `&before=${encodeURIComponent(before)}` : ''}`);
+export const settings = () => api<{ folder: string }>('/api/web/photos/settings');
+export const chooseFolder = (folder: string) => api<{ folder: string }>('/api/web/photos/settings', { method: 'PUT', json: { folder } });
 export const months = () => api<{ month: string; count: number }[]>('/api/web/photos/months');
 export const albums = () => api<Album[]>('/api/web/albums');
 export const album = (id: number) => api<{ album: Album; photos: AlbumPhoto[]; people: { id: string; name: string }[] }>(`/api/web/albums/${id}`);

@@ -32,7 +32,7 @@ export function NameDialog({ title, initial, action, onClose, onDone }: { title:
 }
 
 /** Pick a folder to move or copy into. */
-export function FolderDialog({ title, action, onClose, onPick }: { title: string; action: string; onClose: () => void; onPick: (folder: string) => Promise<void> }) {
+export function FolderDialog({ title, action, onClose, onPick, button }: { title: string; action: string; onClose: () => void; onPick: (folder: string) => Promise<void>; button?: (folder: string) => string }) {
     const [path, setPath] = useState('');
     const [folders, setFolders] = useState<Entry[] | null>(null);
     const [busy, setBusy] = useState(false);
@@ -42,7 +42,7 @@ export function FolderDialog({ title, action, onClose, onPick }: { title: string
     }, [path]);
     const parts = path.split('/').filter(Boolean);
     return (
-        <Modal open title={title} onClose={onClose} footer={<><Button variant="ghost" onClick={onClose}>{t('Cancel')}</Button><Button variant="primary" loading={busy} onClick={async () => { setBusy(true); try { await onPick(path); onClose(); } catch (error) { failed(error); } finally { setBusy(false); } }}>{action} to {parts.length ? parts[parts.length - 1] : t('Files')}</Button></>}>
+        <Modal open title={title} onClose={onClose} footer={<><Button variant="ghost" onClick={onClose}>{t('Cancel')}</Button><Button variant="primary" loading={busy} onClick={async () => { setBusy(true); try { await onPick(path); onClose(); } catch (error) { failed(error); } finally { setBusy(false); } }}>{button ? button(parts.length ? parts[parts.length - 1] : t('Files')) : <>{action} to {parts.length ? parts[parts.length - 1] : t('Files')}</>}</Button></>}>
             <nav className="cloud-crumbs cloud-crumbs--small">
                 <button type="button" onClick={() => setPath('')}><i className="bx bx-home-alt" />{t('Files')}</button>
                 {parts.map((part, index) => <button key={index} type="button" onClick={() => setPath(parts.slice(0, index + 1).join('/'))}><i className="bx bx-chevron-right" />{part}</button>)}

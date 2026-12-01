@@ -5,7 +5,7 @@ import * as photos from '../api/photos';
 import { Album, AlbumPhoto, Photo } from '../api/photos';
 import { PeoplePicker, plainShowSharee } from '../PeoplePicker';
 import { boot } from '../boot';
-import { NameDialog, ShareDialog } from '../files/dialogs';
+import { FolderDialog, NameDialog, ShareDialog } from '../files/dialogs';
 import Viewer from '../files/Viewer';
 import { Link, navigate } from '../router';
 import { PageHead } from '../Shell';
@@ -34,6 +34,8 @@ function Timeline() {
     const [viewing, setViewing] = useState<number | null>(null);
     const [picking, setPicking] = useState(false);
     const [sharing, setSharing] = useState<Entry | null>(null);
+    const [folder, setFolder] = useState<string | undefined>(undefined);
+    const [choosing, setChoosing] = useState(false);
     const sentinel = useRef<HTMLDivElement>(null);
 
     const load = useCallback(async (cursor: string | null, reset = false) => {
@@ -46,6 +48,17 @@ function Timeline() {
     }, []);
 
     useEffect(() => { void load(null, true); photos.months().then(setMonthList).catch(() => undefined); }, [load]);
+    useEffect(() => { photos.settings().then((settings) => setFolder(settings.folder)).catch(() => setFolder('')); }, []);
+
+    // The photo folder: Photos here and on PlainShow OS show only what is in it.
+    const pickFolder = async (path: string) => {
+        const settings = await photos.chooseFolder(path);
+        setFolder(settings.folder);
+        setItems([]); setNext(undefined); setSelected(new Set());
+        void load(null, true);
+        photos.months().then(setMonthList).catch(() => undefined);
+        toast(settings.folder ? t('Photos now shows {folder}.', { folder: settings.folder }) : t('Photos now shows your whole Cloud.'));
+    };
     useEffect(() => {
         const node = sentinel.current;
         if (!node) return;
@@ -79,6 +92,18 @@ function Timeline() {
     return (
         <div className="cloud-photos">
             <PageHead title={t('Photos')} text={monthList.length ? t('{n} photos and videos', { n: monthList.reduce((sum, m) => sum + m.count, 0).toLocaleString(locale) }) : undefined} />
+            {folder !== undefined && (folder === ''
+                ? <div className="cloud-photos__folder cloud-photos__folder--ask">
+                    <i className="bx bx-folder-open" />
+                    <span>{t('Choose the folder your photos are in. Photos then shows only that folder, here and on PlainShow OS.')}</span>
+                    <Button size="sm" variant="primary" onClick={() => setChoosing(true)}>{t('Choose folder')}</Button>
+                </div>
+                : <div className="cloud-photos__folder">
+                    <i className="bx bx-folder" />
+                    <span>{t('Photo folder')}: <strong>{folder}</strong></span>
+                    <Button size="sm" variant="ghost" onClick={() => setChoosing(true)}>{t('Change')}</Button>
+                    <Button size="sm" variant="ghost" onClick={() => void pickFolder('').catch(failed)}>{t('Show everything')}</Button>
+                </div>)}
             {chosen.length > 0 && (
                 <div className="cloud-selection">
                     <strong>{chosen.length} selected</strong>
@@ -123,6 +148,7 @@ function Timeline() {
             {viewing !== null && entries[viewing] && <Viewer items={entries} index={viewing} onIndex={setViewing} onClose={() => setViewing(null)} onShare={setSharing} title={(entry) => `${entry.name}, ${new Date(entry.taken ?? entry.modified).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })}`} />}
             {picking && <AlbumPicker ids={chosen.map((p) => p.id)} onClose={() => setPicking(false)} onDone={() => { setPicking(false); setSelected(new Set()); }} />}
             {sharing && <ShareDialog entry={sharing} onClose={() => setSharing(null)} onChanged={() => undefined} />}
+            {choosing && <FolderDialog title={t('Photo folder')} action={t('Use')} onClose={() => setChoosing(false)} onPick={pickFolder} button={(name) => t('Use {folder}', { folder: name })} />}
         </div>
     );
 }

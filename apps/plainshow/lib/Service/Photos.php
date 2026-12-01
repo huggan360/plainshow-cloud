@@ -20,11 +20,18 @@ class Photos {
     public function __construct(
         private IDBConnection $db,
         private IRootFolder $root,
+        private PhotoSettings $settings,
     ) {
     }
 
     private function storage(string $account): int {
         return $this->root->getUserFolder($account)->getStorage()->getCache()->getNumericStorageId();
+    }
+
+    /** files/% for the whole Cloud, files/<photo folder>/% when one is chosen. */
+    private function prefix(string $account): string {
+        $folder = trim($this->settings->folder($account), '/');
+        return $folder === '' ? 'files/%' : 'files/' . $this->db->escapeLikeParameter($folder) . '/%';
     }
 
     private function base(string $account): IQueryBuilder {
@@ -36,7 +43,7 @@ class Photos {
                 $q->expr()->eq('i.meta_key', $q->createNamedParameter(self::TAKEN)),
             ))
             ->where($q->expr()->eq('f.storage', $q->createNamedParameter($this->storage($account), IQueryBuilder::PARAM_INT)))
-            ->andWhere($q->expr()->like('f.path', $q->createNamedParameter('files/%')))
+            ->andWhere($q->expr()->like('f.path', $q->createNamedParameter($this->prefix($account))))
             ->andWhere($q->expr()->orX(
                 $q->expr()->like('m.mimetype', $q->createNamedParameter('image/%')),
                 $q->expr()->like('m.mimetype', $q->createNamedParameter('video/%')),

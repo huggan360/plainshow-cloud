@@ -448,5 +448,17 @@
     "{start} to {end}": "{start} tot {end}",
     "{when} free on the cloud drive.": "{when} vrij op de cloudschijf.",
     "{when} of {when2} used": "{when} van {when2} gebruikt",
-    "{when} used": "{when} gebruikt"
+    "{when} used": "{when} gebruikt",
+    "Photos now shows {folder}.": "Foto's toont nu {folder}.",
+    "Photos now shows your whole Cloud.": "Foto's toont nu je hele Cloud.",
+    "Choose the folder your photos are in. Photos then shows only that folder, here and on PlainShow OS.": "Kies de map waarin je foto's staan. Foto's toont dan alleen die map, hier en op PlainShow OS.",
+    "Choose folder": "Map kiezen",
+    "Photo folder": "Fotomap",
+    "Change": "Wijzigen",
+    "Show everything": "Alles tonen",
+    "Use {folder}": "{folder} gebruiken",
+    "Use": "Gebruiken",
+    "That is not a folder in your Cloud.": "Dat is geen map in je Cloud.",
+    "That folder does not exist.": "Die map bestaat niet.",
+    "Choose a folder, not a file.": "Kies een map, geen bestand."
 }

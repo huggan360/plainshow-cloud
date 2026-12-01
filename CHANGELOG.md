@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.12.0
+
+- A photo folder: choose the folder your photos are in (Photos, Choose folder) and Photos shows only that folder and its subfolders; change it or show everything again at any time. The setting is kept on the server, so plainshow.se and the Cloud app on PlainShow OS always show the same photos.
+- An app API for Photos (`/ocs/v2.php/apps/plainshow/api/v1/photos`, `/months`, `/settings`), used by PlainShow OS with the device password.
+
 ## v1.11.1
 
 - The floating glass on phones bends what is behind it, and the service switcher is clear glass (kit 1.16.1).

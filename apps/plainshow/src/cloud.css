@@ -434,3 +434,10 @@
 .cloud-uploads-pill .bx { color: var(--ps-accent); font-size: 1.15rem; }
 .cloud-uploads-pill__bar { width: 60px; height: 4px; overflow: hidden; border-radius: 4px; background: var(--ps-line); }
 @media (max-width: 991px) { .cloud-uploads, .cloud-uploads-pill { right: 16px; bottom: 84px; } .cloud-uploads { max-height: calc(100vh - 170px); } }
+
+/* The photo folder line on Photos (v1.12.0). */
+.cloud-photos__folder { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem .75rem; margin: 0 0 1rem; padding: .6rem .9rem; border-radius: var(--ps-radius-md); background: var(--ps-raised); color: var(--ps-text-soft); font-size: var(--ps-text-sm); }
+.cloud-photos__folder > .bx { font-size: var(--ps-text-lg); color: var(--ps-accent-text); }
+.cloud-photos__folder strong { color: var(--ps-text-strong); font-weight: 500; }
+.cloud-photos__folder--ask { background: var(--ps-accent-bg); }
+.cloud-photos__folder--ask > span { flex: 1 1 16rem; }

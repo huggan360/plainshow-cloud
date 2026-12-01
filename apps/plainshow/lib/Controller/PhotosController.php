@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\PlainShow\Controller;
 
 use OCA\PlainShow\Service\Albums;
+use OCA\PlainShow\Service\PhotoSettings;
 use OCA\PlainShow\Service\Photos;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
@@ -30,6 +31,7 @@ class PhotosController extends Controller {
         private Photos $photos,
         private Albums $albums,
         private IPreview $previews,
+        private PhotoSettings $settings,
     ) {
         parent::__construct($appName, $request);
     }
@@ -51,6 +53,19 @@ class PhotosController extends Controller {
     #[FrontpageRoute(verb: 'GET', url: '/api/web/photos')]
     public function timeline(?string $before = null, int $limit = 200): JSONResponse {
         return new JSONResponse($this->photos->page($this->me(), $before, max(20, min(500, $limit))));
+    }
+
+    #[NoAdminRequired]
+    #[NoCSRFRequired]
+    #[FrontpageRoute(verb: 'GET', url: '/api/web/photos/settings')]
+    public function settings(): JSONResponse {
+        return new JSONResponse($this->settings->describe($this->me()));
+    }
+
+    #[NoAdminRequired]
+    #[FrontpageRoute(verb: 'PUT', url: '/api/web/photos/settings')]
+    public function chooseFolder(string $folder = ''): JSONResponse {
+        return $this->answer(fn () => $this->settings->choose($this->me(), $folder));
     }
 
     #[NoAdminRequired]

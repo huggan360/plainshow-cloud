@@ -454,5 +454,17 @@
     "{start} to {end}": "{start} till {end}",
     "{when} free on the cloud drive.": "{when} ledigt på molndisken.",
     "{when} of {when2} used": "{when} av {when2} använt",
-    "{when} used": "{when} använt"
+    "{when} used": "{when} använt",
+    "Photos now shows {folder}.": "Bilder visar nu {folder}.",
+    "Photos now shows your whole Cloud.": "Bilder visar nu hela ditt Cloud.",
+    "Choose the folder your photos are in. Photos then shows only that folder, here and on PlainShow OS.": "Välj mappen där dina bilder ligger. Bilder visar sedan bara den mappen, här och på PlainShow OS.",
+    "Choose folder": "Välj mapp",
+    "Photo folder": "Bildmapp",
+    "Change": "Ändra",
+    "Show everything": "Visa allt",
+    "Use {folder}": "Använd {folder}",
+    "Use": "Använd",
+    "That is not a folder in your Cloud.": "Det är ingen mapp i ditt Cloud.",
+    "That folder does not exist.": "Den mappen finns inte.",
+    "Choose a folder, not a file.": "Välj en mapp, inte en fil."
 }
