@@ -1,5 +1,5 @@
 import { boot } from '../boot';
-import { CloudError, request } from './http';
+import { api, CloudError, request } from './http';
 import { t } from '../i18n';
 
 /** One file or folder, as WebDAV describes it. */
@@ -234,24 +234,19 @@ async function uploadFolder(file: File, destination: string): Promise<{ folder: 
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${destination}\n${file.size}\n${file.lastModified}`));
     const folder = `${uploadsRoot()}/web-r${Array.from(new Uint8Array(digest).slice(0, 16), (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
     const own = await pieces(folder);
-    if (own) return { folder, have: whole(file, own) };
-    const listing = await request(uploadsRoot(), { method: 'PROPFIND', headers: { Depth: '1', 'Content-Type': 'application/xml; charset=utf-8' }, body: `<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>` });
-    if (listing.status === 207) {
-        const doc = new DOMParser().parseFromString(await listing.text(), 'application/xml');
-        const old = Array.from(doc.getElementsByTagNameNS(NS.d, 'response')).slice(1)
-            .map((node) => decodeURIComponent(text(node, NS.d, 'href')).replace(/\/+$/, '').split('/').pop() ?? '')
-            .filter((name) => /^web-\d+-[a-z0-9]+$/.test(name));
-        for (const name of old) {
-            const candidate = `${uploadsRoot()}/${name}`;
-            const found = await pieces(candidate);
-            if (!found || found.size === 0) continue;
-            const have = whole(file, found);
-            if (have.size !== found.size) continue;
-            const last = Math.max(...have);
-            if (await samePiece(candidate, file, 0) && await samePiece(candidate, file, last)) return { folder: candidate, have };
-        }
+    if (own && own.size > 0) return { folder, have: whole(file, own) };
+    // WebDAV will not list the uploads folder; Cloud's own API does.
+    const { uploads } = await api<{ uploads: string[] }>('/api/web/uploads').catch(() => ({ uploads: [] as string[] }));
+    for (const name of uploads.filter((name) => /^web-\d+-[a-z0-9]+$/.test(name))) {
+        const candidate = `${uploadsRoot()}/${name}`;
+        const found = await pieces(candidate);
+        if (!found || found.size === 0) continue;
+        const have = whole(file, found);
+        if (have.size !== found.size) continue;
+        const last = Math.max(...have);
+        if (await samePiece(candidate, file, 0) && await samePiece(candidate, file, last)) return { folder: candidate, have };
     }
-    await dav(folder, { method: 'MKCOL', headers: { Destination: destination } });
+    if (!own) await dav(folder, { method: 'MKCOL', headers: { Destination: destination } });
     return { folder, have: new Set() };
 }
 

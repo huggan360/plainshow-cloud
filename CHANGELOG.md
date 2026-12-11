@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.13.1
+
+- Picking up uploads from before v1.13.0 works: WebDAV does not list the uploads folder, so the upload panel asks Cloud's own API (`/api/web/uploads`) which upload folders you have.
+- An empty upload folder from an earlier try no longer stops the panel from finding the pieces already uploaded.
+
 ## v1.13.0
 
 - Big uploads carry on where they stopped: upload the same file to the same place again and only the missing pieces go up. This also picks up uploads that stopped before this version.
