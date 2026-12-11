@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.13.3
+
+- Resuming uploads from before v1.13.0 works: WebDAV will not hand out stored pieces, so Cloud's API (`/api/web/uploads/{folder}/{piece}`) sends a hash of a piece's start and the upload panel compares it with the file.
+
 ## v1.13.2
 
 - Resuming uploads works: the upload panel counts only the numbered pieces in an upload folder, not the `.file` entry every upload folder has, so it finds the pieces already uploaded.

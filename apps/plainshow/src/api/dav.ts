@@ -216,14 +216,16 @@ function whole(file: File, found: Map<string, number>): Set<number> {
     return have;
 }
 
-/** Whether a stored piece starts with the same bytes as the file at that place. */
-async function samePiece(folder: string, file: File, index: number): Promise<boolean> {
+/**
+ * Whether a stored piece starts with the same bytes as the file at that place.
+ * WebDAV will not hand out pieces, so Cloud's API sends a hash of their start.
+ */
+async function samePiece(name: string, file: File, index: number): Promise<boolean> {
     const length = Math.min(64 * 1024, pieceSize(file, index));
-    const response = await request(`${folder}/${pieceName(index)}`, { headers: { Range: `bytes=0-${length - 1}` } });
-    if (!response.ok) return false;
-    const stored = new Uint8Array(await response.arrayBuffer()).subarray(0, length);
-    const local = new Uint8Array(await file.slice(index * CHUNK, index * CHUNK + length).arrayBuffer());
-    return stored.length === length && stored.every((byte, at) => byte === local[at]);
+    const stored = await api<{ bytes: number; sha256: string }>(`/api/web/uploads/${encodeURIComponent(name)}/${pieceName(index)}?bytes=${length}`).catch(() => null);
+    if (!stored || stored.bytes !== length) return false;
+    const digest = await crypto.subtle.digest('SHA-256', await file.slice(index * CHUNK, index * CHUNK + length).arrayBuffer());
+    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('') === stored.sha256;
 }
 
 /**
@@ -246,7 +248,7 @@ async function uploadFolder(file: File, destination: string): Promise<{ folder: 
         const have = whole(file, found);
         if (have.size !== found.size) continue;
         const last = Math.max(...have);
-        if (await samePiece(candidate, file, 0) && await samePiece(candidate, file, last)) return { folder: candidate, have };
+        if (await samePiece(name, file, 0) && await samePiece(name, file, last)) return { folder: candidate, have };
     }
     if (!own) await dav(folder, { method: 'MKCOL', headers: { Destination: destination } });
     return { folder, have: new Set() };
