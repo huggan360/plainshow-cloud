@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.13.2
+
+- Resuming uploads works: the upload panel counts only the numbered pieces in an upload folder, not the `.file` entry every upload folder has, so it finds the pieces already uploaded.
+
 ## v1.13.1
 
 - Picking up uploads from before v1.13.0 works: WebDAV does not list the uploads folder, so the upload panel asks Cloud's own API (`/api/web/uploads`) which upload folders you have.

@@ -191,7 +191,7 @@ const uploadsRoot = () => `/remote.php/dav/uploads/${encodeURIComponent(boot.use
 const pieceName = (index: number) => String(index + 1).padStart(5, '0');
 const pieceSize = (file: File, index: number) => Math.min(CHUNK, file.size - index * CHUNK);
 
-/** The pieces in an upload folder and their sizes, or null when the folder is not there. */
+/** The numbered pieces in an upload folder and their sizes, or null when the folder is not there. */
 async function pieces(folder: string): Promise<Map<string, number> | null> {
     const response = await request(folder, { method: 'PROPFIND', headers: { Depth: '1', 'Content-Type': 'application/xml; charset=utf-8' }, body: `<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:getcontentlength/><d:resourcetype/></d:prop></d:propfind>` });
     if (response.status === 404) return null;
@@ -200,7 +200,9 @@ async function pieces(folder: string): Promise<Map<string, number> | null> {
     const found = new Map<string, number>();
     Array.from(doc.getElementsByTagNameNS(NS.d, 'response')).slice(1).forEach((node) => {
         if (node.getElementsByTagNameNS(NS.d, 'collection').length > 0) return;
-        found.set(decodeURIComponent(text(node, NS.d, 'href')).replace(/\/+$/, '').split('/').pop() ?? '', Number(text(node, NS.d, 'getcontentlength')) || 0);
+        // Every upload folder also lists ".file", the file the pieces will become.
+        const name = decodeURIComponent(text(node, NS.d, 'href')).replace(/\/+$/, '').split('/').pop() ?? '';
+        if (/^\d+$/.test(name)) found.set(name, Number(text(node, NS.d, 'getcontentlength')) || 0);
     });
     return found;
 }
