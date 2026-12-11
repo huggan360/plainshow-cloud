@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.13.0
+
+- Big uploads carry on where they stopped: upload the same file to the same place again and only the missing pieces go up. This also picks up uploads that stopped before this version.
+- The space check during an upload counts only what is still to come, so an upload that got far is not stopped by its own pieces.
+- When every piece is there but there is no room to put the file together, Cloud says so; uploading the same file again later only does that last step.
+
 ## v1.12.0
 
 - A photo folder: choose the folder your photos are in (Photos, Choose folder) and Photos shows only that folder and its subfolders; change it or show everything again at any time. The setting is kept on the server, so plainshow.se and the Cloud app on PlainShow OS always show the same photos.

@@ -466,5 +466,6 @@
     "Use": "Använd",
     "That is not a folder in your Cloud.": "Det är ingen mapp i ditt Cloud.",
     "That folder does not exist.": "Den mappen finns inte.",
-    "Choose a folder, not a file.": "Välj en mapp, inte en fil."
+    "Choose a folder, not a file.": "Välj en mapp, inte en fil.",
+    "Every piece is uploaded, but Cloud needs {size} free to put the file together. Upload the same file again when there is room: only that last step is left.": "Alla delar är uppladdade, men Cloud behöver {size} ledigt för att sätta ihop filen. Ladda upp samma fil igen när det finns plats: bara det sista steget återstår."
 }

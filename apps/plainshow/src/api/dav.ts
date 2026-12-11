@@ -187,7 +187,79 @@ function put(url: string, body: Blob, headers: Record<string, string>, onProgres
     });
 }
 
-/** Upload a file; big ones go in 10 MB pieces that Cloud puts together at the end. */
+const uploadsRoot = () => `/remote.php/dav/uploads/${encodeURIComponent(boot.user.id)}`;
+const pieceName = (index: number) => String(index + 1).padStart(5, '0');
+const pieceSize = (file: File, index: number) => Math.min(CHUNK, file.size - index * CHUNK);
+
+/** The pieces in an upload folder and their sizes, or null when the folder is not there. */
+async function pieces(folder: string): Promise<Map<string, number> | null> {
+    const response = await request(folder, { method: 'PROPFIND', headers: { Depth: '1', 'Content-Type': 'application/xml; charset=utf-8' }, body: `<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:getcontentlength/><d:resourcetype/></d:prop></d:propfind>` });
+    if (response.status === 404) return null;
+    if (response.status !== 207) throw new CloudError(messages[response.status] || `Cloud answered ${response.status}.`, response.status);
+    const doc = new DOMParser().parseFromString(await response.text(), 'application/xml');
+    const found = new Map<string, number>();
+    Array.from(doc.getElementsByTagNameNS(NS.d, 'response')).slice(1).forEach((node) => {
+        if (node.getElementsByTagNameNS(NS.d, 'collection').length > 0) return;
+        found.set(decodeURIComponent(text(node, NS.d, 'href')).replace(/\/+$/, '').split('/').pop() ?? '', Number(text(node, NS.d, 'getcontentlength')) || 0);
+    });
+    return found;
+}
+
+/** The pieces of this file already in a folder: only whole pieces with the right size count. */
+function whole(file: File, found: Map<string, number>): Set<number> {
+    const have = new Set<number>();
+    for (let index = 0; index * CHUNK < file.size; index++) {
+        if (found.get(pieceName(index)) === pieceSize(file, index)) have.add(index);
+    }
+    return have;
+}
+
+/** Whether a stored piece starts with the same bytes as the file at that place. */
+async function samePiece(folder: string, file: File, index: number): Promise<boolean> {
+    const length = Math.min(64 * 1024, pieceSize(file, index));
+    const response = await request(`${folder}/${pieceName(index)}`, { headers: { Range: `bytes=0-${length - 1}` } });
+    if (!response.ok) return false;
+    const stored = new Uint8Array(await response.arrayBuffer()).subarray(0, length);
+    const local = new Uint8Array(await file.slice(index * CHUNK, index * CHUNK + length).arrayBuffer());
+    return stored.length === length && stored.every((byte, at) => byte === local[at]);
+}
+
+/**
+ * Where this file's pieces go. The folder is named after the file (where it
+ * goes, its size and date), so an upload that stopped carries on from the
+ * pieces already there. Uploads from before that had a random folder; one of
+ * those is used when its first and last pieces match the file.
+ */
+async function uploadFolder(file: File, destination: string): Promise<{ folder: string; have: Set<number> }> {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${destination}\n${file.size}\n${file.lastModified}`));
+    const folder = `${uploadsRoot()}/web-r${Array.from(new Uint8Array(digest).slice(0, 16), (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
+    const own = await pieces(folder);
+    if (own) return { folder, have: whole(file, own) };
+    const listing = await request(uploadsRoot(), { method: 'PROPFIND', headers: { Depth: '1', 'Content-Type': 'application/xml; charset=utf-8' }, body: `<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>` });
+    if (listing.status === 207) {
+        const doc = new DOMParser().parseFromString(await listing.text(), 'application/xml');
+        const old = Array.from(doc.getElementsByTagNameNS(NS.d, 'response')).slice(1)
+            .map((node) => decodeURIComponent(text(node, NS.d, 'href')).replace(/\/+$/, '').split('/').pop() ?? '')
+            .filter((name) => /^web-\d+-[a-z0-9]+$/.test(name));
+        for (const name of old) {
+            const candidate = `${uploadsRoot()}/${name}`;
+            const found = await pieces(candidate);
+            if (!found || found.size === 0) continue;
+            const have = whole(file, found);
+            if (have.size !== found.size) continue;
+            const last = Math.max(...have);
+            if (await samePiece(candidate, file, 0) && await samePiece(candidate, file, last)) return { folder: candidate, have };
+        }
+    }
+    await dav(folder, { method: 'MKCOL', headers: { Destination: destination } });
+    return { folder, have: new Set() };
+}
+
+/**
+ * Upload a file; big ones go in 10 MB pieces that Cloud puts together at the
+ * end. Uploading the same file to the same place again carries on where it
+ * stopped.
+ */
 export async function upload(path: string, file: File, onProgress?: Progress): Promise<void> {
     const mtime = String(Math.floor(file.lastModified / 1000));
     // Links have no upload folder of their own, so files go up whole.
@@ -197,15 +269,25 @@ export async function upload(path: string, file: File, onProgress?: Progress): P
         return;
     }
     const destination = window.location.origin + boot.webroot + davPath(path);
-    const folder = `/remote.php/dav/uploads/${encodeURIComponent(boot.user.id)}/web-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    await dav(folder, { method: 'MKCOL', headers: { Destination: destination } });
-    let done = 0;
+    const { folder, have } = await uploadFolder(file, destination);
+    let done = Array.from(have, (index) => pieceSize(file, index)).reduce((sum, size) => sum + size, 0);
+    onProgress?.(done, file.size);
     for (let index = 0, offset = 0; offset < file.size; index++, offset += CHUNK) {
+        if (have.has(index)) continue;
         const part = file.slice(offset, offset + CHUNK);
-        await put(`${folder}/${String(index + 1).padStart(5, '0')}`, part, { Destination: destination, 'OC-Total-Length': String(file.size) }, (sent) => onProgress?.(done + sent, file.size));
+        // Cloud checks the space against this: what is still to come, not the whole file again.
+        await put(`${folder}/${pieceName(index)}`, part, { Destination: destination, 'OC-Total-Length': String(file.size - done) }, (sent) => onProgress?.(done + sent, file.size));
         done += part.size;
     }
-    await dav(`${folder}/.file`, { method: 'MOVE', headers: { Destination: destination, 'OC-Total-Length': String(file.size), 'X-OC-Mtime': mtime } });
+    try {
+        await dav(`${folder}/.file`, { method: 'MOVE', headers: { Destination: destination, 'OC-Total-Length': String(file.size), 'X-OC-Mtime': mtime } });
+    } catch (error) {
+        // Putting it together writes the whole file once more next to its pieces.
+        if (error instanceof CloudError && error.status === 507) {
+            throw new CloudError(t('Every piece is uploaded, but Cloud needs {size} free to put the file together. Upload the same file again when there is room: only that last step is left.', { size: `${Math.ceil(file.size / 1e9)} GB` }), 507);
+        }
+        throw error;
+    }
     onProgress?.(file.size, file.size);
 }
 

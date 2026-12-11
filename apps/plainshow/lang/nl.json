@@ -460,5 +460,6 @@
     "Use": "Gebruiken",
     "That is not a folder in your Cloud.": "Dat is geen map in je Cloud.",
     "That folder does not exist.": "Die map bestaat niet.",
-    "Choose a folder, not a file.": "Kies een map, geen bestand."
+    "Choose a folder, not a file.": "Kies een map, geen bestand.",
+    "Every piece is uploaded, but Cloud needs {size} free to put the file together. Upload the same file again when there is room: only that last step is left.": "Alle stukken zijn geüpload, maar Cloud heeft {size} vrije ruimte nodig om het bestand samen te voegen. Upload hetzelfde bestand opnieuw als er ruimte is: alleen die laatste stap blijft over."
 }
