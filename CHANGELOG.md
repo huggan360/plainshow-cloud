@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.14.0
+
+- Big uploads are faster: three pieces go up at the same time, so the connection is not idle while Cloud stores each piece.
+- A piece that fails because of a dropped connection or a hiccup is tried again (up to three times) instead of stopping the whole upload.
+
 ## v1.13.3
 
 - Resuming uploads from before v1.13.0 works: WebDAV will not hand out stored pieces, so Cloud's API (`/api/web/uploads/{folder}/{piece}`) sends a hash of a piece's start and the upload panel compares it with the file.

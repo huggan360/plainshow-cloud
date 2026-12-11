@@ -271,13 +271,39 @@ export async function upload(path: string, file: File, onProgress?: Progress): P
     const { folder, have } = await uploadFolder(file, destination);
     let done = Array.from(have, (index) => pieceSize(file, index)).reduce((sum, size) => sum + size, 0);
     onProgress?.(done, file.size);
-    for (let index = 0, offset = 0; offset < file.size; index++, offset += CHUNK) {
-        if (have.has(index)) continue;
-        const part = file.slice(offset, offset + CHUNK);
-        // Cloud checks the space against this: what is still to come, not the whole file again.
-        await put(`${folder}/${pieceName(index)}`, part, { Destination: destination, 'OC-Total-Length': String(file.size - done) }, (sent) => onProgress?.(done + sent, file.size));
-        done += part.size;
-    }
+    const todo: number[] = [];
+    for (let index = 0; index * CHUNK < file.size; index++) if (!have.has(index)) todo.push(index);
+    // A few pieces at a time, so the line is not idle while Cloud stores each one.
+    const sending = new Map<number, number>();
+    const report = () => onProgress?.(done + Array.from(sending.values()).reduce((sum, sent) => sum + sent, 0), file.size);
+    let stopped = false;
+    const worker = async () => {
+        while (!stopped && todo.length > 0) {
+            const index = todo.shift()!;
+            const part = file.slice(index * CHUNK, index * CHUNK + CHUNK);
+            for (let attempt = 1; ; attempt++) {
+                sending.set(index, 0);
+                try {
+                    // Cloud checks the space against this: what is still to come, not the whole file again.
+                    await put(`${folder}/${pieceName(index)}`, part, { Destination: destination, 'OC-Total-Length': String(file.size - done) }, (sent) => { sending.set(index, sent); report(); });
+                    break;
+                } catch (error) {
+                    sending.delete(index);
+                    // A dropped connection or a hiccup: try the piece again. No space or no access: stop.
+                    const status = error instanceof CloudError ? error.status : 0;
+                    if (stopped || attempt >= 3 || [401, 403, 404, 507].includes(status)) {
+                        stopped = true;
+                        throw error;
+                    }
+                    await new Promise((resolve) => setTimeout(resolve, 2000 * attempt));
+                }
+            }
+            sending.delete(index);
+            done += part.size;
+            report();
+        }
+    };
+    await Promise.all(Array.from({ length: 3 }, worker));
     try {
         await dav(`${folder}/.file`, { method: 'MOVE', headers: { Destination: destination, 'OC-Total-Length': String(file.size), 'X-OC-Mtime': mtime } });
     } catch (error) {
