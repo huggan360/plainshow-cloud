@@ -11,6 +11,8 @@ export type Boot = {
     logout: string;
     /** Every installed PlainShow app's address, by app id (core, login, blog, ...). */
     platform: Record<string, string>;
+    /** PlainShow Photo's address in this Cloud, when it is installed. */
+    photo?: string;
     /** On a share link's page: the link. */
     public?: {
         token: string; name: string; owner: string; folder: boolean;

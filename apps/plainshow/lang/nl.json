@@ -460,5 +460,11 @@
     "Use": "Gebruiken",
     "That is not a folder in your Cloud.": "Dat is geen map in je Cloud.",
     "That folder does not exist.": "Die map bestaat niet.",
-    "Choose a folder, not a file.": "Kies een map, geen bestand."
+    "Choose a folder, not a file.": "Kies een map, geen bestand.",
+    "Edit": "Bewerken",
+    "Edit photo": "Foto bewerken",
+    "Edit {n} photos": "{n} foto's bewerken",
+    "Edit album": "Album bewerken",
+    "Edited": "Bewerkt",
+    "{n} selected": "{n} geselecteerd"
 }

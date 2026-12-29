@@ -466,5 +466,11 @@
     "Use": "Använd",
     "That is not a folder in your Cloud.": "Det är ingen mapp i ditt Cloud.",
     "That folder does not exist.": "Den mappen finns inte.",
-    "Choose a folder, not a file.": "Välj en mapp, inte en fil."
+    "Choose a folder, not a file.": "Välj en mapp, inte en fil.",
+    "Edit": "Redigera",
+    "Edit photo": "Redigera bild",
+    "Edit {n} photos": "Redigera {n} bilder",
+    "Edit album": "Redigera album",
+    "Edited": "Redigerat",
+    "{n} selected": "{n} valda"
 }

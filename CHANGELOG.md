@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.13.0
+
+- Photos work with PlainShow Photo, the photo editor that can be added to Cloud: a pen on every photo, edited photos shown as edited, and edits that appear while you make them on another device. Without the editor nothing changes.
+- A right click on a photo opens a menu, several photos can be edited together, and an album has Edit album.
+- RAW photos have a RAW mark, and Canon CR3 files count as photos.
+- Albums work on Clouds installed since October: their tables were never made on a new install.
+
+
 ## v1.12.0
 
 - A photo folder: choose the folder your photos are in (Photos, Choose folder) and Photos shows only that folder and its subfolders; change it or show everything again at any time. The setting is kept on the server, so plainshow.se and the Cloud app on PlainShow OS always show the same photos.

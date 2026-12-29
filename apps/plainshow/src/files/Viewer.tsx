@@ -6,6 +6,7 @@ import { failed, toast } from '../toast';
 import { Button } from '../ui';
 import { kindOf } from './kinds';
 import { t } from '../i18n';
+import { editable, isRaw } from '../photos/editing';
 
 /**
  * A PDF in a frame. Cloud sends files as downloads with a strict policy, so
@@ -33,9 +34,9 @@ export function PdfFrame({ src, title }: { src: string; title: string }) {
  * browser's reader; text can be edited and saved. Arrow keys and swipes go
  * to the next and previous file in the list it was opened from.
  */
-export default function Viewer({ items, index, onIndex, onClose, onShare, onChanged, title }: {
+export default function Viewer({ items, index, onIndex, onClose, onShare, onEdit, onChanged, title }: {
     items: Entry[]; index: number; onIndex: (index: number) => void; onClose: () => void;
-    onShare?: (entry: Entry) => void; onChanged?: () => void; title?: (entry: Entry) => string;
+    onShare?: (entry: Entry) => void; onEdit?: (entry: Entry) => void; onChanged?: () => void; title?: (entry: Entry) => string;
 }) {
     const entry = items[index];
     const kind = kindOf(entry.mime, entry.name);
@@ -75,6 +76,7 @@ export default function Viewer({ items, index, onIndex, onClose, onShare, onChan
             if (event.key === 'Escape') close();
             if (event.key === 'ArrowRight') go(1);
             if (event.key === 'ArrowLeft') go(-1);
+            if (event.key === 'e' && !event.ctrlKey && !event.metaKey && onEdit && editable(entry)) onEdit(entry);
         };
         document.addEventListener('keydown', onKey);
         document.body.style.overflow = 'hidden';
@@ -98,21 +100,24 @@ export default function Viewer({ items, index, onIndex, onClose, onShare, onChan
     };
 
     const src = entry.src ?? fileUrl(entry.path);
+    // Browsers cannot show a RAW file itself, only the preview.
+    const raw = isRaw(entry);
     return (
         <div className="cloud-viewer" role="dialog" aria-modal="true" aria-label={entry.name} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
             <header className="cloud-viewer__bar">
                 <Button variant="ghost" iconOnly icon="bx-x" aria-label={t('Close')} onClick={close} />
                 <div className="cloud-viewer__title">
-                    <strong>{title ? title(entry) : entry.name}</strong>
+                    <strong>{title ? title(entry) : entry.name}{isRaw(entry) && <b className="cloud-raw">RAW</b>}</strong>
                     <span className="ps-small ps-muted">{formatBytes(entry.size)}{items.length > 1 ? t(', {index} of {n}', { index: index + 1, n: items.length }) : ''}</span>
                 </div>
                 {(kind === 'text' || kind === 'code') && text !== null && canWrite && <Button size="sm" variant={dirty ? 'primary' : 'secondary'} loading={saving} disabled={!dirty} onClick={save}>{dirty ? t('Save') : t('Saved')}</Button>}
+                {onEdit && editable(entry) && <Button variant="ghost" iconOnly icon="bx-pencil" aria-label={t('Edit photo')} title={t('Edit photo')} onClick={() => onEdit(entry)} />}
                 {onShare && <Button variant="ghost" iconOnly icon="bx-share-alt" aria-label={t('Share')} onClick={() => onShare(entry)} />}
                 {canDownload && <a className="ps-btn ps-btn--ghost ps-btn--icon" href={src} download={entry.name} aria-label={t('Download')}><i className="bx bx-download" /></a>}
             </header>
             <div className={`cloud-viewer__stage cloud-viewer__stage--${kind}`}>
                 {kind === 'image' && (
-                    <img key={entry.path} src={canDownload && (full || entry.mime === 'image/gif' || entry.mime === 'image/svg+xml') ? src : entry.large ?? previewUrl(entry, 2048, false)} alt={entry.name} onLoad={() => { if (canDownload && !full && entry.mime !== 'image/gif') setFull(true); }} onError={() => { if (canDownload) setFull(true); }} />
+                    <img key={entry.path} src={entry.look ?? (canDownload && !raw && (full || entry.mime === 'image/gif' || entry.mime === 'image/svg+xml') ? src : entry.large ?? previewUrl(entry, 2048, false))} alt={entry.name} onLoad={() => { if (canDownload && !raw && !full && entry.mime !== 'image/gif') setFull(true); }} onError={() => { if (canDownload && !raw) setFull(true); }} />
                 )}
                 {kind === 'video' && <video key={entry.path} src={src} controls autoPlay playsInline />}
                 {kind === 'audio' && <div className="cloud-viewer__audio"><i className="bx bx-music" /><audio key={entry.path} src={src} controls autoPlay /></div>}

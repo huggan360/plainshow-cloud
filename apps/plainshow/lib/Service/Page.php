@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\PlainShow\Service;
 
+use OCP\App\IAppManager;
 use OCP\AppFramework\Http\ContentSecurityPolicy;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\IURLGenerator;
@@ -13,7 +14,7 @@ use PlainShow\Kit\Platform;
 
 /** The one page Cloud's browser app lives in, for people signed in and for share links. */
 class Page {
-    public function __construct(private IURLGenerator $urls) {
+    public function __construct(private IURLGenerator $urls, private IAppManager $apps) {
     }
 
     /**
@@ -22,9 +23,11 @@ class Page {
      */
     public function render(array $boot, string $title = 'Cloud | PlainShow', array $meta = []): TemplateResponse {
         $app = __DIR__ . '/../..';
+        // The photo editor is an extension; Photos shows its pen only when it is there.
+        $photo = !isset($boot['public']) && $this->apps->isEnabledForUser('plainshow_photo');
         $response = new TemplateResponse('plainshow', 'main', [
             'lang' => Lang::current(),
-            'boot' => $boot + [
+            'boot' => $boot + ($photo ? ['photo' => preg_replace('#/edit$#', '', $this->urls->linkToRoute('plainshow_photo.page.edit'))] : []) + [
                 'base' => \OC::$WEBROOT,
                 'apiBase' => rtrim($this->urls->linkToRoute('plainshow.page.index'), '/'),
                 'webroot' => \OC::$WEBROOT,

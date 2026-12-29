@@ -1,3 +1,4 @@
+import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as dav from '../api/dav';
 import { Entry, previewUrl } from '../api/dav';
@@ -12,6 +13,7 @@ import { PageHead } from '../Shell';
 import { failed, toast } from '../toast';
 import { Button, Empty, Modal } from '../ui';
 import { t, tn, locale } from '../i18n';
+import { editable, editedUrl, EditState, Marks, openEditor, useEdited, useMenu, withEdits } from './editing';
 
 export default function Photos({ path }: { path: string }) {
     if (path === '/photos/albums') return <Albums />;
@@ -76,7 +78,9 @@ function Timeline() {
         });
         return out;
     }, [items]);
-    const entries = useMemo(() => items.map(photos.asEntry), [items]);
+    const edited = useEdited(useMemo(() => items.map((photo) => photo.id), [items]));
+    const entries = useMemo(() => withEdits(items.map(photos.asEntry), edited), [items, edited]);
+    const [menu, menuPanel] = useMenu();
 
     // Jump: start the timeline at the end of that month.
     const jump = (month: string) => {
@@ -88,6 +92,22 @@ function Timeline() {
     };
     const toggle = (id: number) => setSelected((current) => { const set = new Set(current); if (set.has(id)) set.delete(id); else set.add(id); return set; });
     const chosen = items.filter((photo) => selected.has(photo.id));
+    const trash = async (list: Photo[]) => {
+        if (!window.confirm(tn(list.length, 'Move one photo to the trash?', 'Move {n} photos to the trash?'))) return;
+        const ids = new Set(list.map((photo) => photo.id));
+        try { for (const photo of list) await dav.remove(photo.path); setItems((current) => current.filter((p) => !ids.has(p.id))); setSelected(new Set()); toast(t('Moved to the trash.')); } catch (error) { failed(error); }
+    };
+    // A right click works on the selection when it is part of it, else on that photo alone.
+    const context = (event: React.MouseEvent, photo: Photo) => {
+        const list = selected.has(photo.id) ? chosen : [photo];
+        menu(event, [
+            ...(list.some(editable) ? [{ icon: 'bx-pencil', text: list.length > 1 ? t('Edit {n} photos', { n: list.length }) : t('Edit photo'), act: () => openEditor(list.length > 1 ? list : items, photo.id) }] : []),
+            { icon: selected.has(photo.id) ? 'bx-checkbox-minus' : 'bx-check-circle', text: selected.has(photo.id) ? t('Unselect') : t('Select'), act: () => toggle(photo.id) },
+            { icon: 'bx-photo-album', text: t('Add to album'), act: () => { setSelected(new Set(list.map((p) => p.id))); setPicking(true); } },
+            ...(list.length === 1 ? [{ icon: 'bx-share-alt', text: t('Share'), act: () => setSharing(photos.asEntry(photo)) }, { icon: 'bx-download', text: t('Download'), act: () => { const link = document.createElement('a'); link.href = dav.fileUrl(photo.path); link.download = photo.name; link.click(); } }] : []),
+            { icon: 'bx-trash', text: t('Delete'), danger: true, act: () => void trash(list) },
+        ]);
+    };
 
     return (
         <div className="cloud-photos">
@@ -106,13 +126,11 @@ function Timeline() {
                 </div>)}
             {chosen.length > 0 && (
                 <div className="cloud-selection">
-                    <strong>{chosen.length} selected</strong>
+                    <strong>{t('{n} selected', { n: chosen.length })}</strong>
+                    {chosen.some(editable) && <Button size="sm" icon="bx-pencil" onClick={() => openEditor(chosen, chosen[0].id)}>{t('Edit')}</Button>}
                     <Button size="sm" icon="bx-photo-album" onClick={() => setPicking(true)}>{t('Add to album')}</Button>
                     {chosen.length === 1 && <Button size="sm" icon="bx-share-alt" onClick={() => setSharing(photos.asEntry(chosen[0]))}>{t('Share')}</Button>}
-                    <Button size="sm" variant="danger" icon="bx-trash" onClick={async () => {
-                        if (!window.confirm(tn(chosen.length, 'Move one photo to the trash?', 'Move {n} photos to the trash?'))) return;
-                        try { for (const photo of chosen) await dav.remove(photo.path); setItems((current) => current.filter((p) => !selected.has(p.id))); setSelected(new Set()); toast(t('Moved to the trash.')); } catch (error) { failed(error); }
-                    }}>{t('Delete')}</Button>
+                    <Button size="sm" variant="danger" icon="bx-trash" onClick={() => void trash(chosen)}>{t('Delete')}</Button>
                     <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>{t('Clear')}</Button>
                 </div>
             )}
@@ -125,7 +143,7 @@ function Timeline() {
                             <h2 className="cloud-photos__heading">{monthLabel(group.month)}</h2>
                             <div className="cloud-photo-grid">
                                 {group.photos.map((photo) => (
-                                    <PhotoTile key={photo.id} photo={photo} thumb={previewUrl(photo, 256)} selected={selected.has(photo.id)} selecting={selected.size > 0}
+                                    <PhotoTile key={photo.id} photo={photo} thumb={editedUrl(photo.id, edited[photo.id], true) ?? previewUrl(photo, 256)} state={edited[photo.id]} onMenu={(event) => context(event, photo)} selected={selected.has(photo.id)} selecting={selected.size > 0}
                                         onOpen={() => setViewing(items.indexOf(photo))} onToggle={() => toggle(photo.id)} />
                                 ))}
                             </div>
@@ -145,7 +163,8 @@ function Timeline() {
                     </nav>
                 )}
             </div>
-            {viewing !== null && entries[viewing] && <Viewer items={entries} index={viewing} onIndex={setViewing} onClose={() => setViewing(null)} onShare={setSharing} title={(entry) => `${entry.name}, ${new Date(entry.taken ?? entry.modified).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })}`} />}
+            {viewing !== null && entries[viewing] && <Viewer items={entries} index={viewing} onIndex={setViewing} onClose={() => setViewing(null)} onShare={setSharing} onEdit={(entry) => openEditor(items, entry.id)} title={(entry) => `${entry.name}, ${new Date(entry.taken ?? entry.modified).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })}`} />}
+            {menuPanel}
             {picking && <AlbumPicker ids={chosen.map((p) => p.id)} onClose={() => setPicking(false)} onDone={() => { setPicking(false); setSelected(new Set()); }} />}
             {sharing && <ShareDialog entry={sharing} onClose={() => setSharing(null)} onChanged={() => undefined} />}
             {choosing && <FolderDialog title={t('Photo folder')} action={t('Use')} onClose={() => setChoosing(false)} onPick={pickFolder} button={(name) => t('Use {folder}', { folder: name })} />}
@@ -153,13 +172,15 @@ function Timeline() {
     );
 }
 
-function PhotoTile({ photo, thumb, selected, selecting, onOpen, onToggle }: { photo: Pick<Photo, 'id' | 'name' | 'mime'>; thumb: string; selected: boolean; selecting: boolean; onOpen: () => void; onToggle: () => void }) {
+function PhotoTile({ photo, thumb, state, selected, selecting, onOpen, onToggle, onMenu }: { photo: Pick<Photo, 'id' | 'name' | 'mime'>; thumb: string; state?: EditState; onMenu: (event: React.MouseEvent) => void; selected: boolean; selecting: boolean; onOpen: () => void; onToggle: () => void }) {
     const [broken, setBroken] = useState(false);
     const video = photo.mime.startsWith('video/');
+    useEffect(() => setBroken(false), [thumb]);
     return (
-        <div className={`cloud-photo${selected ? ' is-selected' : ''}`}>
+        <div className={`cloud-photo${selected ? ' is-selected' : ''}`} onContextMenu={onMenu}>
             <button type="button" className="cloud-photo__open" aria-label={photo.name} onClick={selecting ? onToggle : onOpen}>
                 {broken ? <span className="cloud-photo__none"><i className={`bx ${video ? 'bx-movie-play' : 'bx-image'}`} aria-hidden="true" /><span>{photo.name}</span></span> : <img src={thumb} alt="" loading="lazy" onError={() => setBroken(true)} />}
+                <Marks photo={photo} state={state} />
                 {video && !broken && <i className="bx bx-play-circle cloud-photo__video" aria-hidden="true" />}
             </button>
             <button type="button" className="cloud-photo__check" aria-label={selected ? t('Unselect') : t('Select')} aria-pressed={selected} onClick={onToggle}><i className={`bx ${selected ? 'bxs-check-circle' : 'bx-circle'}`} /></button>
@@ -217,33 +238,56 @@ function AlbumPage({ id }: { id: number }) {
     const [viewing, setViewing] = useState<number | null>(null);
     const [renaming, setRenaming] = useState(false);
     const [people, setPeople] = useState(false);
+    const [selected, setSelected] = useState<Set<number>>(new Set());
+    const [menu, menuPanel] = useMenu();
+    const edited = useEdited(useMemo(() => data?.photos.map((photo) => photo.id) ?? [], [data]), id);
     const load = () => photos.album(id).then(setData).catch((error) => { failed(error); navigate('/photos/albums', true); });
     useEffect(() => { void load(); }, [id]);
     if (!data) return <div className="cloud-loading"><span className="ps-loader" /></div>;
     const { album } = data;
-    const entries: Entry[] = data.photos.map((photo: AlbumPhoto) => ({
+    const toggle = (photo: number) => setSelected((current) => { const set = new Set(current); if (set.has(photo)) set.delete(photo); else set.add(photo); return set; });
+    const mine = data.photos.filter((photo) => photo.mine && editable(photo)); // other people's photos are theirs to edit
+    const chosen = data.photos.filter((photo) => selected.has(photo.id));
+    const takeOut = async (list: AlbumPhoto[]) => { try { for (const photo of list) await photos.removeFromAlbum(id, photo.id); setSelected(new Set()); void load(); } catch (error) { failed(error); } };
+    const context = (event: React.MouseEvent, photo: AlbumPhoto) => {
+        const list = selected.has(photo.id) ? chosen : [photo];
+        const own = list.filter((p) => mine.includes(p));
+        menu(event, [
+            ...(own.length ? [{ icon: 'bx-pencil', text: own.length > 1 ? t('Edit {n} photos', { n: own.length }) : t('Edit photo'), act: () => openEditor(own.length > 1 ? own : mine, own.includes(photo) ? photo.id : own[0].id, id) }] : []),
+            { icon: selected.has(photo.id) ? 'bx-checkbox-minus' : 'bx-check-circle', text: selected.has(photo.id) ? t('Unselect') : t('Select'), act: () => toggle(photo.id) },
+            ...(album.mine || list.every((p) => p.mine) ? [{ icon: 'bx-x-circle', text: t('Take out of the album'), act: () => void takeOut(list) }] : []),
+        ]);
+    };
+    const entries: Entry[] = withEdits(data.photos.map((photo: AlbumPhoto) => ({
         id: photo.id, path: '', name: photo.name, folder: false, mime: photo.mime, size: photo.size, modified: photo.modified, etag: photo.etag,
-        permissions: 'R', favorite: false, preview: true, shared: [], owner: photo.owner, taken: photo.taken,
+        permissions: photo.mine ? 'RW' : 'R', favorite: false, preview: true, shared: [], owner: photo.owner, taken: photo.taken,
         src: albumUrl(id, photo.id), large: albumUrl(id, photo.id, 2048),
-    }));
+    })), edited, id);
     return (
         <div>
             <PageHead title={album.name} text={[tn(album.count, '1 photo', '{n} photos'), album.location, album.mine ? '' : t("{name}'s album", { name: album.ownerName }), data.people.length ? t('shared with {names}', { names: data.people.map((p) => p.name).join(', ') }) : ''].filter(Boolean).join(', ')}
-                actions={album.mine ? <>
+                actions={<>{mine.length > 0 && <Button variant="primary" icon="bx-pencil" onClick={() => openEditor(mine, mine[0].id, id)}>{t('Edit album')}</Button>}{album.mine && <>
                     <Button icon="bx-user-plus" onClick={() => setPeople(true)}>{t('Share')}</Button>
                     <Button icon="bx-rename" onClick={() => setRenaming(true)}>{t('Rename')}</Button>
                     <Button variant="danger" icon="bx-trash" onClick={async () => { if (!window.confirm(t('Delete the album {name}? The photos stay in Files.', { name: album.name }))) return; try { await photos.deleteAlbum(id); navigate('/photos/albums'); } catch (error) { failed(error); } }}>{t('Delete')}</Button>
-                </> : undefined} />
+                </>}</>} />
+            {chosen.length > 0 && (
+                <div className="cloud-selection">
+                    <strong>{t('{n} selected', { n: chosen.length })}</strong>
+                    {chosen.some((photo) => mine.includes(photo)) && <Button size="sm" icon="bx-pencil" onClick={() => { const own = chosen.filter((photo) => mine.includes(photo)); openEditor(own, own[0].id, id); }}>{t('Edit')}</Button>}
+                    {(album.mine || chosen.every((photo) => photo.mine)) && <Button size="sm" icon="bx-x-circle" onClick={() => void takeOut(chosen)}>{t('Take out of the album')}</Button>}
+                    <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>{t('Clear')}</Button>
+                </div>
+            )}
             <p className="cloud-back"><Link to="/photos/albums"><i className="bx bx-left-arrow-alt" />{t('All albums')}</Link></p>
             {entries.length === 0 ? <Empty icon="bx-images">{t('This album is empty. Select photos in the timeline and add them here.')}</Empty> : (
                 <div className="cloud-photo-grid">{data.photos.map((photo, index) => (
-                    <div key={photo.id} className="cloud-photo">
-                        <button type="button" className="cloud-photo__open" aria-label={photo.name} onClick={() => setViewing(index)}><img src={albumUrl(id, photo.id, 256)} alt="" loading="lazy" />{photo.mime.startsWith('video/') && <i className="bx bx-play-circle cloud-photo__video" />}</button>
-                        {(album.mine || photo.mine) && <button type="button" className="cloud-photo__check" aria-label={t('Take out of the album')} title={t('Take out of the album')} onClick={async () => { try { await photos.removeFromAlbum(id, photo.id); void load(); } catch (error) { failed(error); } }}><i className="bx bx-x-circle" /></button>}
-                    </div>
+                    <PhotoTile key={photo.id} photo={photo} thumb={editedUrl(photo.id, edited[photo.id], true, id) ?? albumUrl(id, photo.id, 256)} state={edited[photo.id]} selected={selected.has(photo.id)} selecting={selected.size > 0}
+                        onOpen={() => setViewing(index)} onToggle={() => toggle(photo.id)} onMenu={(event) => context(event, photo)} />
                 ))}</div>
             )}
-            {viewing !== null && entries[viewing] && <Viewer items={entries} index={viewing} onIndex={setViewing} onClose={() => setViewing(null)} />}
+            {viewing !== null && entries[viewing] && <Viewer items={entries} index={viewing} onIndex={setViewing} onClose={() => setViewing(null)} onEdit={(entry) => openEditor(mine, entry.id, id)} />}
+            {menuPanel}
             {renaming && <NameDialog title={t('Rename album')} initial={album.name} action="Rename" onClose={() => setRenaming(false)} onDone={async (name) => { await photos.updateAlbum(id, { name }); await load(); }} />}
             {people && <AlbumPeople id={id} people={data.people} onClose={() => setPeople(false)} onChanged={() => void load()} />}
         </div>

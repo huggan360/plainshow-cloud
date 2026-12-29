@@ -9,3 +9,5 @@
 /node_modules/
 *.log
 /.plainshow-switching
+# The photo editor is its own checkout, linked here.
+/custom_apps/plainshow_photo

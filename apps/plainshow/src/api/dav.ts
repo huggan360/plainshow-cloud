@@ -17,6 +17,7 @@ export type Entry = {
     preview: boolean;
     shared: number[];      // share types on it
     owner: string;
+    look?: string;         // the finished picture of an edited photo
     taken: number | null;  // photo taken date (ms), when known
     src?: string;          // where to load it, when not from your own files (a shared album)
     large?: string;        // a large preview to show first

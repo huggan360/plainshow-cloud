@@ -12,6 +12,7 @@ import { FolderDialog, NameDialog, ShareDialog, TagsDialog, VersionsDialog } fro
 import { ICONS, kindOf } from './kinds';
 import { UploadPanel, droppedFiles, onUploaded, queueUploads } from './uploads';
 import Viewer from './Viewer';
+import { editable, openEditor } from '../photos/editing';
 import { t, locale } from '../i18n';
 
 type View = 'folder' | 'recent' | 'favorites' | 'with-you' | 'by-you';
@@ -210,7 +211,7 @@ export default function Files({ view, path }: { view: View; path: string }) {
             {dialog?.kind === 'share' && <ShareDialog entry={dialog.entry} onClose={() => setDialog(null)} onChanged={() => void load()} />}
             {dialog?.kind === 'versions' && <VersionsDialog entry={dialog.entry} onClose={() => setDialog(null)} onRestored={() => void load()} />}
             {dialog?.kind === 'tags' && <TagsDialog entry={dialog.entry} onClose={() => setDialog(null)} />}
-            {viewing !== null && files[viewing] && <Viewer items={files} index={viewing} onIndex={setViewing} onClose={() => setViewing(null)} onShare={(entry) => setDialog({ kind: 'share', entry })} onChanged={() => void load()} />}
+            {viewing !== null && files[viewing] && <Viewer items={files} index={viewing} onIndex={setViewing} onClose={() => setViewing(null)} onShare={(entry) => setDialog({ kind: 'share', entry })} onEdit={(entry) => openEditor(files, entry.id)} onChanged={() => void load()} />}
         </div>
     );
 }
@@ -314,6 +315,7 @@ function ItemMenu({ entry, view, onFavorite, onDialog, onDelete }: { entry: Entr
                 {entry.folder
                     ? <a className="ps-dropdown__item" href={dav.zipUrl(entry.path)} onClick={() => setOpen(false)}><i className="bx bx-download" />{t('Download as zip')}</a>
                     : <a className="ps-dropdown__item" href={dav.fileUrl(entry.path)} download={entry.name} onClick={() => setOpen(false)}><i className="bx bx-download" />{t('Download')}</a>}
+                {!entry.folder && editable(entry) && <button type="button" className="ps-dropdown__item" onClick={act(() => openEditor([entry], entry.id))}><i className="bx bx-pencil" />{t('Edit photo')}</button>}
                 <button type="button" className="ps-dropdown__item" onClick={act(() => onDialog({ kind: 'share', entry }))}><i className="bx bx-share-alt" />{t('Share')}</button>
                 <button type="button" className="ps-dropdown__item" onClick={act(onFavorite)}><i className={`bx ${entry.favorite ? 'bxs-star' : 'bx-star'}`} />{entry.favorite ? t('Remove from favorites') : t('Add to favorites')}</button>
                 {mine && <>
