@@ -472,5 +472,6 @@
     "Edit {n} photos": "Redigera {n} bilder",
     "Edit album": "Redigera album",
     "Edited": "Redigerat",
-    "{n} selected": "{n} valda"
+    "{n} selected": "{n} valda",
+    "Every piece is uploaded, but Cloud needs {size} free to put the file together. Upload the same file again when there is room: only that last step is left.": "Alla delar är uppladdade, men Cloud behöver {size} ledigt för att sätta ihop filen. Ladda upp samma fil igen när det finns plats: bara det sista steget återstår."
 }

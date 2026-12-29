@@ -1,12 +1,38 @@
 # Changelog
 
-## v1.13.0
+## v1.15.0
 
 - Photos work with PlainShow Photo, the photo editor that can be added to Cloud: a pen on every photo, edited photos shown as edited, and edits that appear while you make them on another device. Without the editor nothing changes.
 - A right click on a photo opens a menu, several photos can be edited together, and an album has Edit album.
 - RAW photos have a RAW mark, and Canon CR3 files count as photos.
 - Albums work on Clouds installed since October: their tables were never made on a new install.
+- Putting a very big file together can take longer than the connection waits for. The upload panel now waits for Cloud to finish instead of saying the upload failed.
+- When one piece of a big upload fails, the others finish first, so trying again never sends the same piece twice.
+- Big uploads also work on a Cloud without https.
 
+## v1.14.0
+
+- Big uploads are faster: three pieces go up at the same time, so the connection is not idle while Cloud stores each piece.
+- A piece that fails because of a dropped connection or a hiccup is tried again (up to three times) instead of stopping the whole upload.
+
+## v1.13.3
+
+- Resuming uploads from before v1.13.0 works: WebDAV will not hand out stored pieces, so Cloud's API (`/api/web/uploads/{folder}/{piece}`) sends a hash of a piece's start and the upload panel compares it with the file.
+
+## v1.13.2
+
+- Resuming uploads works: the upload panel counts only the numbered pieces in an upload folder, not the `.file` entry every upload folder has, so it finds the pieces already uploaded.
+
+## v1.13.1
+
+- Picking up uploads from before v1.13.0 works: WebDAV does not list the uploads folder, so the upload panel asks Cloud's own API (`/api/web/uploads`) which upload folders you have.
+- An empty upload folder from an earlier try no longer stops the panel from finding the pieces already uploaded.
+
+## v1.13.0
+
+- Big uploads carry on where they stopped: upload the same file to the same place again and only the missing pieces go up. This also picks up uploads that stopped before this version.
+- The space check during an upload counts only what is still to come, so an upload that got far is not stopped by its own pieces.
+- When every piece is there but there is no room to put the file together, Cloud says so; uploading the same file again later only does that last step.
 
 ## v1.12.0
 

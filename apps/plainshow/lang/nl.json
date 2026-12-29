@@ -466,5 +466,6 @@
     "Edit {n} photos": "{n} foto's bewerken",
     "Edit album": "Album bewerken",
     "Edited": "Bewerkt",
-    "{n} selected": "{n} geselecteerd"
+    "{n} selected": "{n} geselecteerd",
+    "Every piece is uploaded, but Cloud needs {size} free to put the file together. Upload the same file again when there is room: only that last step is left.": "Alle stukken zijn geüpload, maar Cloud heeft {size} vrije ruimte nodig om het bestand samen te voegen. Upload hetzelfde bestand opnieuw als er ruimte is: alleen die laatste stap blijft over."
 }
