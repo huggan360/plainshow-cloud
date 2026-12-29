@@ -11,6 +11,7 @@ use OCP\IDBConnection;
 use OCP\IGroupManager;
 use OCP\IUserManager;
 use RuntimeException;
+use Throwable;
 
 /**
  * Photo albums (the Photos app's albums, now PlainShow's: plainshow_albums).
@@ -23,6 +24,7 @@ class Albums {
         private IRootFolder $root,
         private IUserManager $users,
         private IGroupManager $groups,
+        private Photos $photos,
     ) {
     }
 
@@ -45,13 +47,13 @@ class Albums {
 
         $q = $this->db->getQueryBuilder();
         $mine = $q->expr()->eq('a.user', $q->createNamedParameter($account));
-        $q->select('a.album_id', 'a.name', 'a.user', 'a.created', 'a.location', 'a.last_added_photo')
+        $q->select('a.album_id', 'a.name', 'a.user', 'a.created', 'a.location', 'a.last_added_photo', 'a.cover', 'a.sort')
             ->selectAlias($q->func()->count('af.album_file_id'), 'count')
             ->selectAlias($q->func()->max('af.file_id'), 'newest')
             ->from('plainshow_albums', 'a')
             ->leftJoin('a', 'plainshow_album_files', 'af', $q->expr()->eq('af.album_id', 'a.album_id'))
             ->where($sharedIds ? $q->expr()->orX($mine, $q->expr()->in('a.album_id', $q->createNamedParameter($sharedIds, IQueryBuilder::PARAM_INT_ARRAY))) : $mine)
-            ->groupBy('a.album_id', 'a.name', 'a.user', 'a.created', 'a.location', 'a.last_added_photo')
+            ->groupBy('a.album_id', 'a.name', 'a.user', 'a.created', 'a.location', 'a.last_added_photo', 'a.cover', 'a.sort')
             ->orderBy('a.created', 'DESC');
         return array_map(fn (array $row) => [
             'id' => (int)$row['album_id'],
@@ -62,7 +64,9 @@ class Albums {
             'created' => (int)$row['created'] * 1000,
             'location' => (string)($row['location'] ?? ''),
             'count' => (int)$row['count'],
-            'cover' => ((int)$row['last_added_photo'] > 0 ? (int)$row['last_added_photo'] : (int)$row['newest']) ?: null,
+            'sort' => (string)$row['sort'],
+            'chosenCover' => (int)$row['cover'] > 0,
+            'cover' => ((int)$row['cover'] > 0 ? (int)$row['cover'] : 0) ?: ((int)$row['last_added_photo'] > 0 ? (int)$row['last_added_photo'] : (int)$row['newest']) ?: null,
         ], $q->executeQuery()->fetchAll());
     }
 
@@ -87,8 +91,14 @@ class Albums {
         return $this->one($account, $q->getLastInsertId());
     }
 
-    public function update(string $account, int $id, ?string $name, ?string $location): array {
+    public function update(string $account, int $id, ?string $name, ?string $location, ?int $cover = null, ?string $sort = null): array {
         $this->own($account, $id);
+        if ($name === null && $location === null && $cover === null && $sort === null) {
+            return $this->one($account, $id);
+        }
+        if ($cover !== null && $cover !== 0 && $this->having($id, [$cover]) === []) {
+            throw new RuntimeException(\PlainShow\Kit\Lang::t('No such photo in this album.'));
+        }
         $q = $this->db->getQueryBuilder();
         $q->update('plainshow_albums')->where($q->expr()->eq('album_id', $q->createNamedParameter($id, IQueryBuilder::PARAM_INT)));
         if ($name !== null) {
@@ -97,8 +107,28 @@ class Albums {
         if ($location !== null) {
             $q->set('location', $q->createNamedParameter(mb_substr(trim($location), 0, 255)));
         }
+        if ($cover !== null) {
+            $q->set('cover', $q->createNamedParameter($cover, IQueryBuilder::PARAM_INT)); // 0: the newest one again
+        }
+        if ($sort !== null) {
+            $q->set('sort', $q->createNamedParameter(in_array($sort, ['newest', 'oldest', 'added', 'name'], true) ? $sort : 'newest'));
+        }
         $q->executeStatement();
         return $this->one($account, $id);
+    }
+
+    /** Which of these files are in the album. */
+    private function having(int $id, array $fileIds): array {
+        $out = [];
+        foreach (array_chunk($fileIds, 500) as $chunk) {
+            $q = $this->db->getQueryBuilder();
+            $rows = $q->select('file_id')->from('plainshow_album_files')
+                ->where($q->expr()->eq('album_id', $q->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+                ->andWhere($q->expr()->in('file_id', $q->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)))
+                ->executeQuery()->fetchAll(\PDO::FETCH_COLUMN);
+            array_push($out, ...array_map('intval', $rows));
+        }
+        return $out;
     }
 
     public function delete(string $account, int $id): void {
@@ -129,6 +159,7 @@ class Albums {
             'size' => (int)$row['size'],
             'modified' => (int)$row['mtime'] * 1000,
             'taken' => ((int)($row['taken'] ?? 0) ?: (int)$row['mtime']) * 1000,
+            'added' => (int)$row['added'] * 1000,
             'owner' => (string)$row['owner'],
             'mine' => $row['owner'] === $account,
         ], $q->executeQuery()->fetchAll());
@@ -137,46 +168,62 @@ class Albums {
     /** Add some of your own photos to an album you can see. */
     public function add(string $account, int $id, array $fileIds): int {
         $this->one($account, $id);
+        $wanted = array_values(array_unique(array_map('intval', $fileIds)));
+        $wanted = array_values(array_diff($wanted, $this->having($id, $wanted)));
+        $fine = $this->photos->own($account, $wanted);
+        // What is left may be shared with the account: looked up one by one.
         $home = $this->root->getUserFolder($account);
-        $added = 0;
-        foreach (array_unique(array_map('intval', $fileIds)) as $fileId) {
+        foreach (array_diff($wanted, $fine) as $fileId) {
             $file = $home->getFirstNodeById($fileId);
-            if (!$file instanceof File || !preg_match('#^(image|video)/#', $file->getMimetype())) {
-                continue;
+            if ($file instanceof File && preg_match('#^(image|video)/#', $file->getMimetype())) {
+                $fine[] = $fileId;
             }
-            $exists = $this->db->getQueryBuilder();
-            $exists->select('album_file_id')->from('plainshow_album_files')
-                ->where($exists->expr()->eq('album_id', $exists->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
-                ->andWhere($exists->expr()->eq('file_id', $exists->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
-            if ($exists->executeQuery()->fetchOne() !== false) {
-                continue;
+        }
+        if ($fine === []) {
+            return 0;
+        }
+        $added = 0;
+        $this->db->beginTransaction();
+        try {
+            foreach ($fine as $fileId) {
+                $added += $this->db->insertIgnoreConflict('plainshow_album_files', ['album_id' => $id, 'file_id' => $fileId, 'added' => time(), 'owner' => $account]);
             }
-            $q = $this->db->getQueryBuilder();
-            $q->insert('plainshow_album_files')->values([
-                'album_id' => $q->createNamedParameter($id, IQueryBuilder::PARAM_INT),
-                'file_id' => $q->createNamedParameter($fileId, IQueryBuilder::PARAM_INT),
-                'added' => $q->createNamedParameter(time(), IQueryBuilder::PARAM_INT),
-                'owner' => $q->createNamedParameter($account),
-            ])->executeStatement();
-            $added++;
-            $u = $this->db->getQueryBuilder();
-            $u->update('plainshow_albums')->set('last_added_photo', $u->createNamedParameter($fileId, IQueryBuilder::PARAM_INT))
-                ->where($u->expr()->eq('album_id', $u->createNamedParameter($id, IQueryBuilder::PARAM_INT)))->executeStatement();
+            $this->latest($id, max($fine));
+            $this->db->commit();
+        } catch (Throwable $error) {
+            $this->db->rollBack();
+            throw $error;
         }
         return $added;
     }
 
-    /** Take a photo out of an album: the album's owner, or whoever added it. */
-    public function remove(string $account, int $id, int $fileId): void {
+    /** Take photos out of an album: the album's owner, or whoever added them. */
+    public function remove(string $account, int $id, array $fileIds): void {
         $album = $this->one($account, $id);
-        $q = $this->db->getQueryBuilder();
-        $q->delete('plainshow_album_files')
-            ->where($q->expr()->eq('album_id', $q->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
-            ->andWhere($q->expr()->eq('file_id', $q->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
-        if (!$album['mine']) {
-            $q->andWhere($q->expr()->eq('owner', $q->createNamedParameter($account)));
+        foreach (array_chunk(array_map('intval', $fileIds), 500) as $chunk) {
+            $q = $this->db->getQueryBuilder();
+            $q->delete('plainshow_album_files')
+                ->where($q->expr()->eq('album_id', $q->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+                ->andWhere($q->expr()->in('file_id', $q->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
+            if (!$album['mine']) {
+                $q->andWhere($q->expr()->eq('owner', $q->createNamedParameter($account)));
+            }
+            $q->executeStatement();
         }
-        $q->executeStatement();
+        // The cover may be one of them.
+        if ($album['cover'] !== null && $this->having($id, [$album['cover']]) === []) {
+            $q = $this->db->getQueryBuilder();
+            $q->update('plainshow_albums')->set('cover', $q->createNamedParameter(0, IQueryBuilder::PARAM_INT))
+                ->where($q->expr()->eq('album_id', $q->createNamedParameter($id, IQueryBuilder::PARAM_INT)))->executeStatement();
+            $this->latest($id, -1);
+        }
+    }
+
+    /** The photo that is the cover until someone chooses one; -1 for the newest in the album. */
+    private function latest(int $id, int $fileId): void {
+        $q = $this->db->getQueryBuilder();
+        $q->update('plainshow_albums')->set('last_added_photo', $q->createNamedParameter($fileId, IQueryBuilder::PARAM_INT))
+            ->where($q->expr()->eq('album_id', $q->createNamedParameter($id, IQueryBuilder::PARAM_INT)))->executeStatement();
     }
 
     /** A photo of an album you can see, as its owner's file. */

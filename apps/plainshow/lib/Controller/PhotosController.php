@@ -77,6 +77,20 @@ class PhotosController extends Controller {
 
     #[NoAdminRequired]
     #[NoCSRFRequired]
+    #[FrontpageRoute(verb: 'GET', url: '/api/web/photos/range')]
+    public function range(int $from, int $to): JSONResponse {
+        return new JSONResponse($this->photos->range($this->me(), $from, $to));
+    }
+
+    #[NoAdminRequired]
+    #[NoCSRFRequired]
+    #[FrontpageRoute(verb: 'GET', url: '/api/web/photos/folder')]
+    public function folder(string $path = ''): JSONResponse {
+        return $this->answer(fn () => $this->photos->folder($this->me(), $path));
+    }
+
+    #[NoAdminRequired]
+    #[NoCSRFRequired]
     #[FrontpageRoute(verb: 'GET', url: '/api/web/albums')]
     public function albums(): JSONResponse {
         return new JSONResponse($this->albums->list($this->me()));
@@ -101,8 +115,8 @@ class PhotosController extends Controller {
 
     #[NoAdminRequired]
     #[FrontpageRoute(verb: 'PUT', url: '/api/web/albums/{id}')]
-    public function update(int $id, ?string $name = null, ?string $location = null): JSONResponse {
-        return $this->answer(fn () => $this->albums->update($this->me(), $id, $name, $location));
+    public function update(int $id, ?string $name = null, ?string $location = null, ?int $cover = null, ?string $sort = null): JSONResponse {
+        return $this->answer(fn () => $this->albums->update($this->me(), $id, $name, $location, $cover, $sort));
     }
 
     #[NoAdminRequired]
@@ -113,14 +127,25 @@ class PhotosController extends Controller {
 
     #[NoAdminRequired]
     #[FrontpageRoute(verb: 'POST', url: '/api/web/albums/{id}/photos')]
-    public function add(int $id, array $ids = []): JSONResponse {
-        return $this->answer(fn () => ['added' => $this->albums->add($this->me(), $id, $ids)]);
+    public function add(int $id, array $ids = [], array $folders = []): JSONResponse {
+        return $this->answer(function () use ($id, $ids, $folders) {
+            foreach ($folders as $folder) {
+                array_push($ids, ...$this->photos->idsIn($this->me(), (string)$folder));
+            }
+            return ['added' => $this->albums->add($this->me(), $id, $ids)];
+        });
+    }
+
+    #[NoAdminRequired]
+    #[FrontpageRoute(verb: 'POST', url: '/api/web/albums/{id}/remove')]
+    public function removeMany(int $id, array $ids = []): JSONResponse {
+        return $this->answer(function () use ($id, $ids) { $this->albums->remove($this->me(), $id, $ids); return ['ok' => true]; });
     }
 
     #[NoAdminRequired]
     #[FrontpageRoute(verb: 'DELETE', url: '/api/web/albums/{id}/photos/{fileId}')]
     public function remove(int $id, int $fileId): JSONResponse {
-        return $this->answer(function () use ($id, $fileId) { $this->albums->remove($this->me(), $id, $fileId); return ['ok' => true]; });
+        return $this->answer(function () use ($id, $fileId) { $this->albums->remove($this->me(), $id, [$fileId]); return ['ok' => true]; });
     }
 
     #[NoAdminRequired]

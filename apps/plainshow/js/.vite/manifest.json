@@ -1,6 +1,6 @@
 {
   "src/calendar/Calendar.tsx": {
-    "file": "cloud-Calendar-Dz-LMxK1.js",
+    "file": "cloud-Calendar-Cwt25Sxs.js",
     "name": "Calendar",
     "src": "src/calendar/Calendar.tsx",
     "isDynamicEntry": true,
@@ -9,7 +9,7 @@
     ]
   },
   "src/main.tsx": {
-    "file": "cloud-CWoX1C9I.js",
+    "file": "cloud-r1__b_km.js",
     "name": "main",
     "src": "src/main.tsx",
     "isEntry": true,
@@ -21,7 +21,7 @@
     ]
   },
   "src/photos/Photos.tsx": {
-    "file": "cloud-Photos-3Tz3W_W1.js",
+    "file": "cloud-Photos-CyweTHzs.js",
     "name": "Photos",
     "src": "src/photos/Photos.tsx",
     "isDynamicEntry": true,
@@ -30,7 +30,7 @@
     ]
   },
   "src/public/PublicShare.tsx": {
-    "file": "cloud-PublicShare-D7a75Hoa.js",
+    "file": "cloud-PublicShare-Bvoy6m2x.js",
     "name": "PublicShare",
     "src": "src/public/PublicShare.tsx",
     "isDynamicEntry": true,
@@ -39,7 +39,7 @@
     ]
   },
   "src/settings/Settings.tsx": {
-    "file": "cloud-Settings-B9eOlFia.js",
+    "file": "cloud-Settings-Du-ugRJp.js",
     "name": "Settings",
     "src": "src/settings/Settings.tsx",
     "isDynamicEntry": true,
@@ -48,7 +48,7 @@
     ]
   },
   "style.css": {
-    "file": "cloud-B7y_Djxg.css",
+    "file": "cloud-iIPqFaTi.css",
     "src": "style.css"
   }
 }

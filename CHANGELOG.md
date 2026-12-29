@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.16.0
+
+- Select a whole month with the circle beside its name, also when the month has more photos than are on screen. With Shift, a click selects everything from the last photo you clicked. What you select stays selected when you jump to another month.
+- Fill an album from its own page: Add photos opens your timeline and the folders inside your photo folder, where a whole folder, such as a trip, can be added at once. Photos already in the album are marked.
+- Albums can be searched and sorted, and have a cover you choose, a place you can change, their own order, and the dates of their photos. Several photos can be taken out or added to another album at once.
+- Thumbnails look after themselves: at most 2048 pixels, removed after 180 days, and together at most a twentieth of the drive (2 to 20 GB; `plainshow.thumbnails_gb` in config.php sets another limit). Larger ones from before are replaced a few at a time in the background. A size or age you set yourself is kept.
+- `ops/albums-test.py` checks photos and albums on a throwaway Cloud.
+
 ## v1.15.0
 
 - Photos work with PlainShow Photo, the photo editor that can be added to Cloud: a pen on every photo, edited photos shown as edited, and edits that appear while you make them on another device. Without the editor nothing changes.

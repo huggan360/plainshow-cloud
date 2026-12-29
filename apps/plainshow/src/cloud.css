@@ -140,7 +140,7 @@
 .cloud-photos__body { display: flex; gap: 18px; align-items: flex-start; }
 .cloud-photos__main { flex: 1; min-width: 0; }
 .cloud-photos__month { margin-bottom: 24px; }
-.cloud-photos__heading { margin: 0 0 10px; font: 600 var(--ps-text-lg) var(--ps-font-title); }
+.cloud-photos__heading { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font: 600 var(--ps-text-lg) var(--ps-font-title); }
 .cloud-photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px; }
 .cloud-photo { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: 6px; background: var(--ps-raised); }
 .cloud-photo__open { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
@@ -445,3 +445,32 @@
 .cloud-photos__folder strong { color: var(--ps-text-strong); font-weight: 500; }
 .cloud-photos__folder--ask { background: var(--ps-accent-bg); }
 .cloud-photos__folder--ask > span { flex: 1 1 16rem; }
+
+/* Whole months, album tools and filling an album. */
+.cloud-photos__heading small { color: var(--ps-text-muted); font: 400 var(--ps-text-sm) var(--ps-font-ui); }
+.cloud-month-check { display: grid; place-items: center; width: 30px; height: 30px; margin-left: -4px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ps-text-faint); font-size: 1.35rem; cursor: pointer; }
+.cloud-month-check:hover:not(:disabled) { background: var(--ps-hover); color: var(--ps-text); }
+.cloud-month-check:disabled { opacity: .4; cursor: default; }
+.cloud-month-check:has(.bx-minus-circle), .is-selected > .cloud-month-check { color: var(--ps-accent); }
+.cloud-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 14px; }
+.cloud-tools .ps-input { flex: 1 1 200px; max-width: 340px; } .cloud-tools .ps-select { width: auto; margin-left: auto; }
+.ps-modal--lg { width: min(1080px, calc(100vw - 24px)); max-width: none; }
+.cloud-add { display: flex; flex-direction: column; gap: 12px; height: min(66vh, 720px); min-height: 0; }
+.cloud-add__tabs { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--ps-raised); }
+.cloud-add__tabs button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 9px; border: 0; border-radius: 9px; background: none; color: var(--ps-text-soft); font: 500 var(--ps-text-sm) var(--ps-font-ui); cursor: pointer; }
+.cloud-add__tabs button.is-active { background: var(--ps-accent-bg); color: var(--ps-accent-text); }
+.cloud-add__jump { display: flex; align-items: center; gap: 10px; color: var(--ps-text-muted); font-size: var(--ps-text-sm); } .cloud-add__jump select { width: auto; }
+.cloud-add__scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.cloud-add__sum { margin-right: auto; color: var(--ps-text-soft); font-size: var(--ps-text-sm); }
+.cloud-add__folders { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.cloud-folder-card { display: grid; gap: 8px; padding: 8px; border: 1px solid var(--ps-shell-border); border-radius: 14px; } .cloud-folder-card.is-selected { border-color: var(--ps-accent); background: var(--ps-accent-bg); }
+.cloud-folder-card__open { display: grid; gap: 8px; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+.cloud-folder-card img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 9px; background: var(--ps-raised); }
+.cloud-folder-card strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 var(--ps-text-sm) var(--ps-font-ui); } .cloud-folder-card small { color: var(--ps-text-muted); }
+.cloud-photo-grid--small { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+.cloud-pick { position: relative; aspect-ratio: 1; padding: 0; overflow: hidden; border: 0; border-radius: 6px; background: var(--ps-raised); cursor: pointer; }
+.cloud-pick img { width: 100%; height: 100%; object-fit: cover; transition: transform .15s; } .cloud-pick.is-selected { background: var(--ps-accent-bg); } .cloud-pick.is-selected img { transform: scale(.86); border-radius: 6px; }
+.cloud-pick__mark { position: absolute; top: 5px; left: 5px; color: #fff; font-size: 1.35rem; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .7)); } .cloud-pick.is-selected .cloud-pick__mark { color: var(--ps-accent); filter: none; }
+.cloud-pick:disabled { opacity: .35; cursor: default; }
+.cloud-crumbs.cloud-crumbs--small { flex: none; }
+@media (max-width: 640px) { .cloud-photo-grid.cloud-photo-grid--small { grid-template-columns: repeat(3, 1fr); } .cloud-add__folders { grid-template-columns: 1fr 1fr; } .cloud-folder-card .ps-btn { white-space: normal; } }

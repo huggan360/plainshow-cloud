@@ -105,7 +105,7 @@ export function Switch({ checked, onChange, label, disabled }: { checked: boolea
     );
 }
 
-export function Modal({ open, title, onClose, size, children, footer }: { open: boolean; title: string; onClose: () => void; size?: 'sm'; children: ReactNode; footer?: ReactNode }) {
+export function Modal({ open, title, onClose, size, children, footer }: { open: boolean; title: string; onClose: () => void; size?: 'sm' | 'lg'; children: ReactNode; footer?: ReactNode }) {
     const panel = useRef<HTMLDivElement>(null);
     useEffect(() => {
         if (!open) return;
